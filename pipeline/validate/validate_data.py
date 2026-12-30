@@ -53,3 +53,19 @@ CROSS JOIN period
 GROUP BY projeto
 ORDER BY projeto
 """
+
+
+def validate_data(connection: DuckDBPyConnection, min_completeness: float) -> None:
+    """Run every check and log its result, as a warning when it fails."""
+    results = []
+    for table, expected in EXPECTED_SCHEMA.items():
+        actual = {name: dtype for name, dtype, *_ in connection.execute(f"DESCRIBE {table}").fetchall()}
+        wrong = [column for column, dtype in expected.items() if actual.get(column) != dtype]
+        results.append((f"schema: wrong columns in {table}", wrong, not wrong))
+    for check, sql in VIOLATIONS_SQL.items():
+        violations = connection.execute(f"SELECT count(*) {sql}").fetchone()[0]
+        results.append((check, violations, violations == 0))
+    for projeto, percentage in connection.execute(COMPLETENESS_SQL).fetchall():
+        results.append((f"completeness: {projeto} (%)", percentage, percentage >= min_completeness))
+    for check, value, passed in results:
+        logger.log(logging.INFO if passed else logging.WARNING, "%s = %s", check, value)
