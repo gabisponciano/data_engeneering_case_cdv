@@ -22,6 +22,7 @@ MISSING_SQL = "SELECT spe FROM raw_spes WHERE spe NOT IN (SELECT spe FROM filter
 
 def filter_spes(connection: DuckDBPyConnection) -> None:
     """Create the filtered tables and warn about SPEs without data."""
+    logger.info("Starting SPE filter")
     connection.execute(FILTER_SQL)
     logger.info("Created: filtered_detail, filtered_usi")
     missing = connection.execute(MISSING_SQL).fetchall()

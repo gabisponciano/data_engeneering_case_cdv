@@ -16,6 +16,8 @@ from pipeline.transform.join_datasets import join_datasets
 from pipeline.transform.quality_report import write_quality_report
 from pipeline.validate.validate_data import validate_data
 
+logger = logging.getLogger(__name__)
+
 
 def parse_month(value: str) -> int:
     """Convert YYYY-MM to a sequential month index."""
@@ -35,6 +37,8 @@ def main() -> None:
     start = args.end - 5 if args.start is None else args.start
     if start > args.end:
         parser.error("--start must not be after --end")
+    first, last = (f"{month // 12}-{month % 12 + 1:02d}" for month in (start, args.end))
+    logger.info("Pipeline started: %s to %s, output in %s", first, last, args.output_dir)
     files = extract_data(start, args.end, args.output_dir / "raw")
     with duckdb.connect(args.output_dir / "ons.duckdb") as connection:
         load_data(connection, files)

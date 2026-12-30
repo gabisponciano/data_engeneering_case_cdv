@@ -40,6 +40,7 @@ def download_file(url: str, path: Path) -> None:
 
 def extract_data(start: int, end: int, output_dir: Path) -> dict[str, list[Path]]:
     """Download every month from start to end and return the available files per raw table."""
+    logger.info("Starting extract")
     output_dir.mkdir(parents=True, exist_ok=True)
     files = {table: [] for table in URLS}
     for month_index in range(start, end + 1):

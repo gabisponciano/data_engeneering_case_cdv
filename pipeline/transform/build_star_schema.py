@@ -114,6 +114,7 @@ FROM filtered_usi;
 
 def build_star_schema(connection: DuckDBPyConnection) -> None:
     """Recreate and fill the dimension and fact tables."""
+    logger.info("Starting star schema")
     connection.execute(CREATE_SQL)
     connection.execute(INSERT_SQL)
     logger.info("Created: star schema")

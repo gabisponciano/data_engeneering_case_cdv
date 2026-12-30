@@ -18,5 +18,6 @@ LEFT JOIN filtered_usi AS usi
 
 def join_datasets(connection: DuckDBPyConnection) -> None:
     """Add the complex columns, prefixed with usi_, to every SPE row."""
+    logger.info("Starting join")
     connection.execute(JOIN_SQL)
     logger.info("Created: joined_detail")

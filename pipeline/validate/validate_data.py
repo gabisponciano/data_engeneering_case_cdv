@@ -57,6 +57,7 @@ ORDER BY projeto
 
 def validate_data(connection: DuckDBPyConnection, min_completeness: float) -> None:
     """Run every check and log its result, as a warning when it fails."""
+    logger.info("Starting validation")
     results = []
     for table, expected in EXPECTED_SCHEMA.items():
         actual = {name: dtype for name, dtype, *_ in connection.execute(f"DESCRIBE {table}").fetchall()}

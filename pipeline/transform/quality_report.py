@@ -48,6 +48,7 @@ ANTI JOIN joined_detail ON usi_id_ons = filtered_usi.id_ons AND usi_din_instante
 
 def write_quality_report(connection: DuckDBPyConnection, report_path: Path) -> None:
     """Save the quality report as a table and a JSON file."""
+    logger.info("Starting quality report")
     connection.execute(CREATE_SQL)
     for dataset in ("usi", "detail"):
         connection.execute(DATASET_SQL.format(dataset=dataset))
