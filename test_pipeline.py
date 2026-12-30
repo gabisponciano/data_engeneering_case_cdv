@@ -5,10 +5,12 @@ from pathlib import Path
 from unittest.mock import patch
 
 import duckdb
+import pytest
 
 from main import parse_month
 from pipeline.extract.extract_data import extract_data
 from pipeline.transform.data_quality import clean_data
+from pipeline.transform.filter_spes import filter_spes
 from pipeline.transform.quality_report import write_quality_report
 
 
@@ -43,3 +45,22 @@ def test_clean_data(tmp_path: Path) -> None:
     assert rows == [("A", 1, 5.0, 0), ("A", 2, None, 1)]
     assert discarded == [("null key", 1), ("duplicate", 1), ("invalid wind flag", 1)]
     assert json.loads((tmp_path / "report.json").read_text())[-1]["item"] == "invalid wind flag"
+
+
+def test_filter_spes(caplog: pytest.LogCaptureFixture) -> None:
+    """Only listed SPEs and their complexes are kept, with projeto."""
+    with duckdb.connect() as connection:
+        connection.execute("""
+            CREATE TABLE raw_spes AS
+            FROM (VALUES ('P1', 'S1', '000001-1'), ('P1', 'S2', '000002-2')) AS t(projeto, spe, ceg);
+            CREATE TABLE clean_detail AS
+            FROM (VALUES ('EOL.CV.BA.000001-1.01', 'C1'), ('EOL.CV.BA.000009-9.01', 'C9'))
+            AS t(ceg, id_ons_conjuntousina);
+            CREATE TABLE clean_usi AS FROM (VALUES ('C1'), ('C9')) AS t(id_ons);
+        """)
+        filter_spes(connection)
+        detail = connection.execute("SELECT projeto, spe FROM filtered_detail").fetchall()
+        usi = connection.execute("FROM filtered_usi").fetchall()
+    assert detail == [("P1", "S1")]
+    assert usi == [("C1",)]
+    assert "S2" in caplog.text
