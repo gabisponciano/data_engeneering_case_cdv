@@ -14,6 +14,7 @@ from pipeline.transform.data_quality import clean_data
 from pipeline.transform.filter_spes import filter_spes
 from pipeline.transform.join_datasets import join_datasets
 from pipeline.transform.quality_report import write_quality_report
+from pipeline.validate.validate_data import validate_data
 
 
 def parse_month(value: str) -> int:
@@ -29,6 +30,7 @@ def main() -> None:
     parser.add_argument("--start", type=parse_month, help="YYYY-MM, default: 5 months before end")
     parser.add_argument("--end", type=parse_month, default=f"{date.today():%Y-%m}", help="YYYY-MM, default: current month")
     parser.add_argument("--output-dir", type=Path, default=Path("data"))
+    parser.add_argument("--min-completeness", type=float, default=95, help="alert below this percentage, default: 95")
     args = parser.parse_args()
     start = args.end - 5 if args.start is None else args.start
     if start > args.end:
@@ -41,6 +43,7 @@ def main() -> None:
         join_datasets(connection)
         build_star_schema(connection)
         write_quality_report(connection, args.output_dir / "quality_report.json")
+        validate_data(connection, args.min_completeness)
 
 
 if __name__ == "__main__":

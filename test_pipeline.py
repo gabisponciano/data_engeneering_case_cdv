@@ -15,6 +15,7 @@ from pipeline.transform.data_quality import clean_data
 from pipeline.transform.filter_spes import filter_spes
 from pipeline.transform.join_datasets import join_datasets
 from pipeline.transform.quality_report import write_quality_report
+from pipeline.validate.validate_data import EXPECTED_SCHEMA, validate_data
 
 
 def test_extract_data_crosses_year(tmp_path: Path) -> None:
@@ -118,3 +119,24 @@ def test_build_star_schema() -> None:
             connection.execute("INSERT INTO fact_spe_generation (spe_id, time_id) VALUES ('S9', '2026-01-01 00:00')")
     assert spes == [("S1", "new")]
     assert facts == (2,)
+
+
+def test_validate_data(caplog: pytest.LogCaptureFixture) -> None:
+    """Every check fails on broken data."""
+    with duckdb.connect() as connection:
+        for table, columns in EXPECTED_SCHEMA.items():
+            connection.execute(f"CREATE TABLE {table} ({', '.join(f'{column} VARCHAR' for column in columns)})")
+        connection.execute("""
+            CREATE TABLE dim_spe AS SELECT 'S1' AS spe_id, 'P1' AS projeto;
+            CREATE TABLE dim_complex AS SELECT 'C1' AS complex_id;
+            CREATE TABLE dim_time AS
+            FROM (VALUES (TIMESTAMP '2026-01-01 00:00'), (TIMESTAMP '2026-01-01 01:00')) AS t(time_id);
+            CREATE TABLE fact_spe_generation AS
+            FROM (VALUES ('S1', 'C1', TIMESTAMP '2026-01-01 00:00', -1, 50), ('S9', NULL, NULL, 1, 5))
+            AS t(spe_id, complex_id, time_id, generation, wind_speed);
+            CREATE TABLE fact_complex_restriction AS
+            SELECT 'C9' AS complex_id, NULL::TIMESTAMP AS time_id, -1 AS generation,
+                5 AS limited_generation, 3 AS reference_generation;
+        """)
+        validate_data(connection, 95)
+    assert [record.levelname for record in caplog.records] == ["WARNING"] * 12
