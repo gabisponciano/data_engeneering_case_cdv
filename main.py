@@ -35,7 +35,7 @@ def main() -> None:
     with duckdb.connect(args.output_dir / "ons.duckdb") as connection:
         load_data(connection, raw_dir)
         clean_data(connection)
-        write_quality_report(connection, args.output_dir / "quality_report.csv")
+        write_quality_report(connection, args.output_dir / "quality_report.json")
 
 
 if __name__ == "__main__":

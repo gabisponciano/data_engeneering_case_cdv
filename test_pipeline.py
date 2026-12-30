@@ -1,5 +1,6 @@
 """Pipeline tests."""
 
+import json
 from pathlib import Path
 from unittest.mock import patch
 
@@ -35,9 +36,10 @@ def test_clean_data(tmp_path: Path) -> None:
             """)
         clean_data(connection)
         rows = connection.execute("FROM clean_detail ORDER BY din_instante").fetchall()
-        write_quality_report(connection, tmp_path / "report.csv")
+        write_quality_report(connection, tmp_path / "report.json")
         discarded = connection.execute(
             "SELECT item, value FROM quality_report WHERE dataset = 'detail' AND metric LIKE 'discarded%'"
         ).fetchall()
     assert rows == [("A", 1, 5.0, 0), ("A", 2, None, 1)]
     assert discarded == [("null key", 1), ("duplicate", 1), ("invalid wind flag", 1)]
+    assert json.loads((tmp_path / "report.json").read_text())[-1]["item"] == "invalid wind flag"
