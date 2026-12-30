@@ -41,3 +41,15 @@ VIOLATIONS_SQL = {
     "integrity: complex rows without dim_complex": "FROM fact_complex_restriction ANTI JOIN dim_complex USING (complex_id)",
     "integrity: complex rows without dim_time": "FROM fact_complex_restriction ANTI JOIN dim_time USING (time_id)",
 }
+
+COMPLETENESS_SQL = """
+WITH period AS (
+    SELECT date_diff('minute', min(time_id), max(time_id)) / 30 + 1 AS half_hours FROM dim_time
+)
+SELECT projeto, round(100 * count(time_id) / (count(DISTINCT spe_id) * any_value(half_hours)), 2)
+FROM dim_spe
+LEFT JOIN fact_spe_generation USING (spe_id)
+CROSS JOIN period
+GROUP BY projeto
+ORDER BY projeto
+"""
