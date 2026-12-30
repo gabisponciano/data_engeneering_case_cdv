@@ -11,6 +11,7 @@ from pipeline.extract.extract_data import extract_data
 from pipeline.load.load_data import load_data
 from pipeline.transform.data_quality import clean_data
 from pipeline.transform.filter_spes import filter_spes
+from pipeline.transform.join_datasets import join_datasets
 from pipeline.transform.quality_report import write_quality_report
 
 
@@ -36,8 +37,9 @@ def main() -> None:
     with duckdb.connect(args.output_dir / "ons.duckdb") as connection:
         load_data(connection, raw_dir)
         clean_data(connection)
-        write_quality_report(connection, args.output_dir / "quality_report.json")
         filter_spes(connection)
+        join_datasets(connection)
+        write_quality_report(connection, args.output_dir / "quality_report.json")
 
 
 if __name__ == "__main__":
