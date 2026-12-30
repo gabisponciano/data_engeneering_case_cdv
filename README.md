@@ -31,15 +31,37 @@ Run the tests with `uv run --with pytest python -m pytest`.
 
 ![Pipeline flow: ONS data and the SPE list are extracted, loaded into DuckDB, transformed with SQL and validated](docs/pipeline_flow.png)
 
-| Step | Code |
-|---|---|
-| Extract | `pipeline/extract/extract_data.py` |
-| Load | `pipeline/load/load_data.py` |
-| Transform | `pipeline/transform/`, one file per step |
-| Validate | `pipeline/validate/validate_data.py` |
-
 - **Idempotent:** every table is recreated on each run, so running twice does not duplicate data.
 - **Resilient:** timeouts, connection failures and 5xx errors are tried 3 times. A month that still fails is logged as a warning and the pipeline continues.
+
+## Project structure
+
+```text
+.
+├── main.py                      # Entry point: reads the options and runs every step
+├── pipeline/                    # Pipeline code, one folder per stage
+│   ├── extract/                 # Gets the data from ONS
+│   │   └── extract_data.py      # Downloads new or changed months, with retry
+│   ├── load/                    # Puts the raw data into DuckDB, unchanged
+│   │   └── load_data.py         # Creates the raw_* tables
+│   ├── transform/               # Transforms the data with SQL inside DuckDB
+│   │   ├── data_quality.py      # Handles null keys, duplicates and invalid wind
+│   │   ├── filter_spes.py       # Keeps the 48 SPEs and their complexes, adds projeto
+│   │   ├── join_datasets.py     # Joins each SPE with its complex
+│   │   ├── build_star_schema.py # Creates the dimension and fact tables
+│   │   └── quality_report.py    # Reports nulls, discarded records and join losses
+│   └── validate/                # Checks the final result
+│       └── validate_data.py     # Schema, business rules, completeness and integrity
+├── data/                        # Input list and pipeline outputs
+│   ├── spes_casa_dos_ventos.csv # Input: the 48 SPEs and their projects
+│   ├── raw/                     # Generated: ONS parquet files (not in Git)
+│   ├── ons.duckdb               # Generated: database with all tables (not in Git)
+│   └── quality_report.json      # Generated: data quality report
+├── docs/                        # Images used in this README
+├── test_pipeline.py             # Automated tests
+├── pyproject.toml               # Project metadata and dependencies
+└── uv.lock                      # Exact dependency versions
+```
 
 ## Basic concepts
 
