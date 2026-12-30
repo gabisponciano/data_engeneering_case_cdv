@@ -2,13 +2,14 @@
 
 import json
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
+from urllib.error import HTTPError
 
 import duckdb
 import pytest
 
 from main import parse_month
-from pipeline.extract.extract_data import extract_data
+from pipeline.extract.extract_data import download_file, extract_data
 from pipeline.transform.build_star_schema import build_star_schema
 from pipeline.transform.data_quality import clean_data
 from pipeline.transform.filter_spes import filter_spes
@@ -18,15 +19,32 @@ from pipeline.transform.quality_report import write_quality_report
 
 def test_extract_data_crosses_year(tmp_path: Path) -> None:
     """Both datasets are requested for each month across a year change."""
-    with patch("pipeline.extract.extract_data.download_file") as download:
-        extract_data(parse_month("2025-12"), parse_month("2026-01"), tmp_path)
-    names = [call.args[1].stem for call in download.call_args_list]
-    assert names == [
-        "RESTRICAO_COFF_EOLICA_2025_12",
-        "RESTRICAO_COFF_EOLICA_DETAIL_2025_12",
-        "RESTRICAO_COFF_EOLICA_2026_01",
-        "RESTRICAO_COFF_EOLICA_DETAIL_2026_01",
-    ]
+    with patch("pipeline.extract.extract_data.download_file", side_effect=lambda url, path: path.touch()):
+        files = extract_data(parse_month("2025-12"), parse_month("2026-01"), tmp_path)
+    assert {table: [path.stem for path in paths] for table, paths in files.items()} == {
+        "raw_usi": ["RESTRICAO_COFF_EOLICA_2025_12", "RESTRICAO_COFF_EOLICA_2026_01"],
+        "raw_detail": ["RESTRICAO_COFF_EOLICA_DETAIL_2025_12", "RESTRICAO_COFF_EOLICA_DETAIL_2026_01"],
+    }
+
+
+@pytest.mark.parametrize(
+    ("failure", "attempts"), [(TimeoutError(), 3), (HTTPError("", 503, "", {}, None), 3), (HTTPError("", 404, "", {}, None), 1)]
+)
+@patch("pipeline.extract.extract_data.time.sleep")
+@patch("pipeline.extract.extract_data.urlopen")
+def test_download_retries(urlopen: MagicMock, sleep: MagicMock, failure: OSError, attempts: int, tmp_path: Path) -> None:
+    """Transient failures are retried, and a file that never downloads does not raise."""
+    urlopen.side_effect = failure
+    download_file("url", tmp_path / "file")
+    assert urlopen.call_count == attempts
+
+    response = MagicMock(headers={"Last-Modified": "Tue, 29 Dec 2026 22:08:43 GMT"})
+    response.read.return_value = b"data"
+    success = MagicMock()
+    success.__enter__.return_value = response
+    urlopen.side_effect = [TimeoutError(), success]
+    download_file("url", tmp_path / "file")
+    assert (tmp_path / "file").read_bytes() == b"data"
 
 
 def test_quality_report(tmp_path: Path) -> None:

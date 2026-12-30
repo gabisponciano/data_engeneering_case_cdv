@@ -33,10 +33,9 @@ def main() -> None:
     start = args.end - 5 if args.start is None else args.start
     if start > args.end:
         parser.error("--start must not be after --end")
-    raw_dir = args.output_dir / "raw"
-    extract_data(start, args.end, raw_dir)
+    files = extract_data(start, args.end, args.output_dir / "raw")
     with duckdb.connect(args.output_dir / "ons.duckdb") as connection:
-        load_data(connection, raw_dir)
+        load_data(connection, files)
         clean_data(connection)
         filter_spes(connection)
         join_datasets(connection)
