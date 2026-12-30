@@ -29,3 +29,15 @@ EXPECTED_SCHEMA = {
         "val_geracaoreferencia": "DOUBLE",
     },
 }
+
+VIOLATIONS_SQL = {
+    "rule: negative SPE generation": "FROM fact_spe_generation WHERE generation < 0",
+    "rule: negative complex generation": "FROM fact_complex_restriction WHERE generation < 0",
+    "rule: wind speed outside 0-40 m/s": "FROM fact_spe_generation WHERE wind_speed NOT BETWEEN 0 AND 40",
+    "rule: limited above reference generation": "FROM fact_complex_restriction WHERE limited_generation > reference_generation",
+    "integrity: SPE rows without dim_spe": "FROM fact_spe_generation ANTI JOIN dim_spe USING (spe_id)",
+    "integrity: SPE rows without dim_complex": "FROM fact_spe_generation ANTI JOIN dim_complex USING (complex_id)",
+    "integrity: SPE rows without dim_time": "FROM fact_spe_generation ANTI JOIN dim_time USING (time_id)",
+    "integrity: complex rows without dim_complex": "FROM fact_complex_restriction ANTI JOIN dim_complex USING (complex_id)",
+    "integrity: complex rows without dim_time": "FROM fact_complex_restriction ANTI JOIN dim_time USING (time_id)",
+}
