@@ -9,6 +9,7 @@ import duckdb
 
 from pipeline.extract.extract_data import extract_data
 from pipeline.load.load_data import load_data
+from pipeline.transform.build_star_schema import build_star_schema
 from pipeline.transform.data_quality import clean_data
 from pipeline.transform.filter_spes import filter_spes
 from pipeline.transform.join_datasets import join_datasets
@@ -39,6 +40,7 @@ def main() -> None:
         clean_data(connection)
         filter_spes(connection)
         join_datasets(connection)
+        build_star_schema(connection)
         write_quality_report(connection, args.output_dir / "quality_report.json")
 
 

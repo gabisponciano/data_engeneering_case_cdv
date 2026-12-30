@@ -9,6 +9,7 @@ import pytest
 
 from main import parse_month
 from pipeline.extract.extract_data import extract_data
+from pipeline.transform.build_star_schema import build_star_schema
 from pipeline.transform.data_quality import clean_data
 from pipeline.transform.filter_spes import filter_spes
 from pipeline.transform.join_datasets import join_datasets
@@ -74,3 +75,28 @@ def test_filter_spes(caplog: pytest.LogCaptureFixture) -> None:
     assert detail == [("P1", "S1")]
     assert usi == [("C1",)]
     assert "S2" in caplog.text
+
+
+def test_build_star_schema() -> None:
+    """Rebuilding keeps one row per SPE with its latest ceg, and orphans are rejected."""
+    with duckdb.connect() as connection:
+        connection.execute("""
+            CREATE TABLE joined_detail AS
+            SELECT 'S1' AS spe, 'Name' AS nom_usina, ceg, 'Mode' AS nom_modalidadeoperacao, 'P1' AS projeto,
+                'C1' AS id_ons_conjuntousina, 'Complex' AS nom_conjuntousina, 'NE' AS id_subsistema, 'BA' AS id_estado,
+                din_instante, 5.0 AS val_ventoverificado, 1.0 AS val_geracaoverificada, 2.0 AS val_disponibilidade,
+                3.0 AS val_geracaoreferencia
+            FROM (VALUES ('old', TIMESTAMP '2026-01-01 00:00'), ('new', TIMESTAMP '2026-01-01 00:30')) AS t(ceg, din_instante);
+            CREATE TABLE filtered_usi AS
+            SELECT 'C1' AS id_ons, TIMESTAMP '2026-01-01 00:00' AS din_instante, 1.0 AS val_geracao,
+                NULL AS val_geracaolimitada, 2.0 AS val_disponibilidade, 3.0 AS val_geracaoreferencia,
+                NULL AS cod_razaorestricao, NULL AS cod_origemrestricao;
+        """)
+        build_star_schema(connection)
+        build_star_schema(connection)
+        spes = connection.execute("SELECT spe_id, ceg FROM dim_spe").fetchall()
+        facts = connection.execute("SELECT count(*) FROM fact_spe_generation").fetchone()
+        with pytest.raises(duckdb.ConstraintException):
+            connection.execute("INSERT INTO fact_spe_generation (spe_id, time_id) VALUES ('S9', '2026-01-01 00:00')")
+    assert spes == [("S1", "new")]
+    assert facts == (2,)
